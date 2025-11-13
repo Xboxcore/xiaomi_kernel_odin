@@ -132,11 +132,12 @@ build() {
     echo -e "${GREEN}编译耗时：$((END_TIME - START_TIME)) 秒${NC}"
 }
 
-# 打包内核
+# 打包内核（修复大 ZIP：显式添加文件 + 强制 strip）
 package() {
     cd "${KERNEL_DIR}"
     echo -e "${YELLOW}处理模块...${NC}"
     if grep -q '=m' "out/.config"; then
+        # 强制 strip 模块减小大小
         make ${BUILD_ARGS} INSTALL_MOD_PATH=modules INSTALL_MOD_STRIP=1 modules_install
         cd "${ANYKERNEL_DIR}"
         cp $(find "../out/modules/lib/modules/5.4*" -name '*.ko') "${MODULES_DIR}"
@@ -157,7 +158,9 @@ package() {
         rm -f patch_linux
     fi
 
-    zip -r9 "${ZIP_NAME}" * -x "out/*" "*/out/*"
+    # 修复：显式打包必需文件，避免 * 打包多余
+    zip -r9 "${ZIP_NAME}" anykernel.sh Image modules/ ramdisk/ patch.d/ tools/ -x "out/*" "*/out/*" "*.git*" "tools/clang*" "tools/gcc*"
+
     mv "${ZIP_NAME}" "${CURRENT_DIR}"
 
     END_TIME=$(date +%s)
